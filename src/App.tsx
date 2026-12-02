@@ -1,0 +1,130 @@
+import React, { useEffect, useState } from 'react';
+import { SafeArea } from '@apps-in-toss/web-framework';
+import { Badge } from '@toss/tds-mobile';
+import { SeveranceForm } from './components/SeveranceForm';
+import { AnnualLeaveForm } from './components/AnnualLeaveForm';
+import { UnemploymentForm } from './components/UnemploymentForm';
+import { WeeklyHolidayForm } from './components/WeeklyHolidayForm';
+import { LegalInterestForm } from './components/LegalInterestForm';
+import { RecentHistory } from './components/RecentHistory';
+import { clearHistory, loadHistory, saveHistoryItem, type CalcHistoryItem } from './utils/storage';
+
+type CalcTab = 'severance' | 'annualLeave' | 'unemployment' | 'weeklyHoliday' | 'legalInterest';
+
+const TABS: { id: CalcTab; label: string; subtitle: string }[] = [
+  { id: 'severance', label: '퇴직금', subtitle: '근로자퇴직급여 보장법 기준 세전 퇴직금을 계산해요' },
+  { id: 'annualLeave', label: '연차·수당', subtitle: '근속연수별 발생 연차와 미사용수당을 확인해요' },
+  { id: 'unemployment', label: '실업급여', subtitle: '2026년 상·하한액 기준 예상 구직급여를 계산해요' },
+  { id: 'weeklyHoliday', label: '주휴수당', subtitle: '2026년 최저시급(10,320원) 기준 주휴수당을 계산해요' },
+  { id: 'legalInterest', label: '법정이자', subtitle: '민사·상사·소송촉진법·임금체불 지연이자를 계산해요' },
+];
+
+export function App() {
+  const [activeTab, setActiveTab] = useState<CalcTab>('severance');
+  const [bottomInset, setBottomInset] = useState(20);
+  const [history, setHistory] = useState<CalcHistoryItem[]>([]);
+  const [toastMsg, setToastMsg] = useState<string | null>(null);
+
+  // 앱인토스 재진입 시 이전 계산 기록 복원 (비게임 출시 체크리스트: 데이터 유지)
+  useEffect(() => {
+    setHistory(loadHistory());
+  }, []);
+
+  // 앱인토스 SDK 3.x SafeArea 하단 여백 적용 (일반 브라우저 fallback 포함)
+  useEffect(() => {
+    let unsubscribe: (() => void) | undefined;
+    try {
+      const current = SafeArea.get();
+      if (current && typeof current.bottom === 'number') {
+        setBottomInset(Math.max(20, current.bottom));
+      }
+      if (typeof SafeArea.subscribe === 'function') {
+        unsubscribe = SafeArea.subscribe((insets) => {
+          if (insets && typeof insets.bottom === 'number') {
+            setBottomInset(Math.max(20, insets.bottom));
+          }
+        });
+      }
+    } catch {
+      setBottomInset(20);
+    }
+    return () => {
+      if (typeof unsubscribe === 'function') unsubscribe();
+    };
+  }, []);
+
+  const handleSaveRecord = (category: string, title: string, resultText: string, detailText: string) => {
+    const updated = saveHistoryItem({ category, title, resultText, detailText });
+    setHistory(updated);
+    setToastMsg('계산 기록을 저장했어요.');
+    window.setTimeout(() => setToastMsg(null), 2000);
+  };
+
+  const handleClearHistory = () => {
+    clearHistory();
+    setHistory([]);
+  };
+
+  const currentMeta = TABS.find((t) => t.id === activeTab) ?? TABS[0];
+
+  return (
+    <div className="app-shell" style={{ paddingBottom: bottomInset }}>
+      {/* 앱인토스 기본 네비게이션 바가 상단에 표시되므로 중복 뒤로가기 버튼을 두지 않아요 */}
+      <header className="page-header">
+        <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 6 }}>
+          <Badge size="small" color="blue" variant="weak">
+            2026년 법정 기준
+          </Badge>
+        </div>
+        <h1 className="page-title">{currentMeta.label} 계산기</h1>
+        <p className="page-subtitle">{currentMeta.subtitle}</p>
+      </header>
+
+      <nav className="tab-scroll" aria-label="계산기 종류 선택">
+        {TABS.map((tab) => (
+          <button
+            key={tab.id}
+            type="button"
+            className={`tab-chip ${activeTab === tab.id ? 'active' : ''}`}
+            onClick={() => setActiveTab(tab.id)}
+          >
+            {tab.label}
+          </button>
+        ))}
+      </nav>
+
+      <main className="page-content">
+        {activeTab === 'severance' && <SeveranceForm onSaveRecord={handleSaveRecord} />}
+        {activeTab === 'annualLeave' && <AnnualLeaveForm onSaveRecord={handleSaveRecord} />}
+        {activeTab === 'unemployment' && <UnemploymentForm onSaveRecord={handleSaveRecord} />}
+        {activeTab === 'weeklyHoliday' && <WeeklyHolidayForm onSaveRecord={handleSaveRecord} />}
+        {activeTab === 'legalInterest' && <LegalInterestForm onSaveRecord={handleSaveRecord} />}
+
+        <RecentHistory items={history} onClear={handleClearHistory} />
+      </main>
+
+      {toastMsg && (
+        <div
+          role="status"
+          style={{
+            position: 'fixed',
+            bottom: Math.max(24, bottomInset + 8),
+            left: '50%',
+            transform: 'translateX(-50%)',
+            background: 'rgba(25, 31, 40, 0.92)',
+            color: '#fff',
+            padding: '10px 16px',
+            borderRadius: 12,
+            fontSize: 13,
+            fontWeight: 600,
+            zIndex: 100,
+          }}
+        >
+          {toastMsg}
+        </div>
+      )}
+    </div>
+  );
+}
+
+export default App;
