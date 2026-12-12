@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { SafeArea } from '@apps-in-toss/web-framework';
 import { Badge } from '@toss/tds-mobile';
 import { SeveranceForm } from './components/SeveranceForm';
@@ -7,7 +7,10 @@ import { UnemploymentForm } from './components/UnemploymentForm';
 import { WeeklyHolidayForm } from './components/WeeklyHolidayForm';
 import { LegalInterestForm } from './components/LegalInterestForm';
 import { RecentHistory } from './components/RecentHistory';
+import { AdBanner } from './components/AdBanner';
 import { clearHistory, loadHistory, saveHistoryItem, type CalcHistoryItem } from './utils/storage';
+import { useFullScreenAd } from './ads/useFullScreenAd';
+import { AD_GROUP_IDS } from './config/ads';
 
 type CalcTab = 'severance' | 'annualLeave' | 'unemployment' | 'weeklyHoliday' | 'legalInterest';
 
@@ -25,6 +28,9 @@ export function App() {
   const [history, setHistory] = useState<CalcHistoryItem[]>([]);
   const [toastMsg, setToastMsg] = useState<string | null>(null);
 
+  // 전면형 광고: 계산 기록 저장이 끝난 뒤에만, 쿨다운(3분) 안에서 한 번만 조용히 노출해요.
+  const { show: showInterstitialAd } = useFullScreenAd({ adGroupId: AD_GROUP_IDS.interstitial });
+
   // 앱인토스 재진입 시 이전 계산 기록 복원 (비게임 출시 체크리스트: 데이터 유지)
   useEffect(() => {
     setHistory(loadHistory());
@@ -39,10 +45,12 @@ export function App() {
         setBottomInset(Math.max(20, current.bottom));
       }
       if (typeof SafeArea.subscribe === 'function') {
-        unsubscribe = SafeArea.subscribe((insets) => {
-          if (insets && typeof insets.bottom === 'number') {
-            setBottomInset(Math.max(20, insets.bottom));
-          }
+        unsubscribe = SafeArea.subscribe({
+          onEvent: (insets) => {
+            if (insets && typeof insets.bottom === 'number') {
+              setBottomInset(Math.max(20, insets.bottom));
+            }
+          },
         });
       }
     } catch {
@@ -58,6 +66,9 @@ export function App() {
     setHistory(updated);
     setToastMsg('계산 기록을 저장했어요.');
     window.setTimeout(() => setToastMsg(null), 2000);
+    // 저장은 이미 끝났고, 광고는 기다리지 않는 fire-and-forget이에요.
+    // 광고가 없거나 실패해도 기록 저장·계산 기능은 그대로 동작해요.
+    showInterstitialAd();
   };
 
   const handleClearHistory = () => {
@@ -102,6 +113,9 @@ export function App() {
 
         <RecentHistory items={history} onClear={handleClearHistory} />
       </main>
+
+      {/* 배너 광고: 콘텐츠 맨 아래, SafeArea 여백(앱 셸 paddingBottom) 위쪽 */}
+      <AdBanner />
 
       {toastMsg && (
         <div
