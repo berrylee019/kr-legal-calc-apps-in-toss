@@ -11,6 +11,7 @@ import { AdBanner } from './components/AdBanner';
 import { clearHistory, loadHistory, saveHistoryItem, type CalcHistoryItem } from './utils/storage';
 import { useFullScreenAd } from './ads/useFullScreenAd';
 import { AD_GROUP_IDS } from './config/ads';
+import { scheduleReviewOnce, trackEvent } from './analytics/tossGrowth';
 
 type CalcTab = 'severance' | 'annualLeave' | 'unemployment' | 'weeklyHoliday' | 'legalInterest';
 
@@ -66,6 +67,10 @@ export function App() {
     setHistory(updated);
     setToastMsg('계산 기록을 저장했어요.');
     window.setTimeout(() => setToastMsg(null), 2000);
+    // 핵심 지표: 어떤 계산기를 끝까지 썼는지만 남겨요. (입력값·결과 금액은 보내지 않아요)
+    trackEvent('calc_completed', { calc_type: activeTab });
+    // 리뷰 요청은 전면 광고가 뜨는 이 순간을 피해 잠깐 뒤에, 세션에 한 번만 시도해요.
+    scheduleReviewOnce('calc_completed');
     // 저장은 이미 끝났고, 광고는 기다리지 않는 fire-and-forget이에요.
     // 광고가 없거나 실패해도 기록 저장·계산 기능은 그대로 동작해요.
     showInterstitialAd();
