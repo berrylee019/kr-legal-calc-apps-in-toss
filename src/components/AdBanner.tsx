@@ -7,6 +7,8 @@ type SlotState = 'loading' | 'visible' | 'hidden';
 
 interface AdBannerProps {
   adGroupId?: string;
+  /** 광고가 실제로 보이는지 알려 줘요. (토스트가 배너와 겸치지 않게 여백을 계산하는 데 써요) */
+  onVisibilityChange?: (visible: boolean) => void;
 }
 
 /**
@@ -19,9 +21,15 @@ interface AdBannerProps {
  *
  * 광고가 붙지 않아도 이 컴포넌트는 앱의 계산·저장 흐름에 아무 영향을 주지 않아요.
  */
-export function AdBanner({ adGroupId = AD_GROUP_IDS.banner }: AdBannerProps) {
+export function AdBanner({ adGroupId = AD_GROUP_IDS.banner, onVisibilityChange }: AdBannerProps) {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const [slotState, setSlotState] = useState<SlotState>(() => (isBannerSupported() ? 'loading' : 'hidden'));
+  const visibilityRef = useRef(onVisibilityChange);
+  visibilityRef.current = onVisibilityChange;
+
+  useEffect(() => {
+    visibilityRef.current?.(slotState === 'visible');
+  }, [slotState]);
 
   useEffect(() => {
     let cancelled = false;

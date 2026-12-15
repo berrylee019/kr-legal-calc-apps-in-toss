@@ -312,3 +312,27 @@ body {
   color: var(--tds-blue-500);
   white-space: nowrap;
 }
+
+/* 계산 기록 저장 버튼 위 광고 사전 안내 (전면 광고 표시 전 고지) */
+.save-ad-notice {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin: 0 0 8px;
+  font-size: 12px;
+  line-height: 1.45;
+  color: var(--tds-grey-600);
+}
+
+.save-ad-badge {
+  flex-shrink: 0;
+  display: inline-block;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: var(--tds-blue-50);
+  color: var(--tds-blue-600);
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1.4;
+}

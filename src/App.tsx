@@ -8,9 +8,10 @@ import { WeeklyHolidayForm } from './components/WeeklyHolidayForm';
 import { LegalInterestForm } from './components/LegalInterestForm';
 import { RecentHistory } from './components/RecentHistory';
 import { AdBanner } from './components/AdBanner';
+import { HomeScreenShareCard } from './components/HomeScreenShareCard';
 import { clearHistory, loadHistory, saveHistoryItem, type CalcHistoryItem } from './utils/storage';
 import { useFullScreenAd } from './ads/useFullScreenAd';
-import { AD_GROUP_IDS } from './config/ads';
+import { AD_GROUP_IDS, BANNER_SLOT_HEIGHT } from './config/ads';
 import { scheduleReviewOnce, trackEvent } from './analytics/tossGrowth';
 
 type CalcTab = 'severance' | 'annualLeave' | 'unemployment' | 'weeklyHoliday' | 'legalInterest';
@@ -28,6 +29,8 @@ export function App() {
   const [bottomInset, setBottomInset] = useState(20);
   const [history, setHistory] = useState<CalcHistoryItem[]>([]);
   const [toastMsg, setToastMsg] = useState<string | null>(null);
+  // 하단 배너가 실제로 그려졌는지: 토스트를 배너 위로 올려 겹침을 막는 데만 써요.
+  const [bannerVisible, setBannerVisible] = useState(false);
 
   // 전면형 광고: 계산 기록 저장이 끝난 뒤에만, 쿨다운(3분) 안에서 한 번만 조용히 노출해요.
   const { show: showInterstitialAd } = useFullScreenAd({ adGroupId: AD_GROUP_IDS.interstitial });
@@ -117,17 +120,21 @@ export function App() {
         {activeTab === 'legalInterest' && <LegalInterestForm onSaveRecord={handleSaveRecord} />}
 
         <RecentHistory items={history} onClear={handleClearHistory} />
+
+        {/* 홈 화면 추가·공유 안내: 결과를 본 뒤 자연스럽게 지나가는 콘텐츠 맨 아래에 둡니다. */}
+        <HomeScreenShareCard />
       </main>
 
       {/* 배너 광고: 콘텐츠 맨 아래, SafeArea 여백(앱 셸 paddingBottom) 위쪽 */}
-      <AdBanner />
+      <AdBanner onVisibilityChange={setBannerVisible} />
 
       {toastMsg && (
         <div
           role="status"
           style={{
             position: 'fixed',
-            bottom: Math.max(24, bottomInset + 8),
+            // 토스트는 화면 맨 아래에 고정돼요. 하단 배너와 겹치지 않도록 배너 높이만큼 올려요.
+            bottom: `calc(${Math.max(24, bottomInset + 8)}px + ${bannerVisible ? BANNER_SLOT_HEIGHT : 0}px)`,
             left: '50%',
             transform: 'translateX(-50%)',
             background: 'rgba(25, 31, 40, 0.92)',
@@ -137,6 +144,8 @@ export function App() {
             fontSize: 13,
             fontWeight: 600,
             zIndex: 100,
+            maxWidth: 'calc(100% - 32px)',
+            textAlign: 'center',
           }}
         >
           {toastMsg}
